@@ -77,6 +77,8 @@ export function InterestModal() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError("");
+
+    if (courseSlug === "front-of-house-security") return;
     
     if (!validate()) return;
 
@@ -327,6 +329,13 @@ export function InterestModal() {
                         )}
                       </div>
 
+                      {courseSlug === "front-of-house-security" ? (
+                        <div role="status" className="rounded-2xl border border-[#18aee5]/20 bg-[#f8fcff] p-5">
+                          <h3 className="text-lg font-black text-[#020d24]">FOHS website coming soon</h3>
+                          <p className="mt-2 text-sm font-semibold leading-6 text-[#53647c]">The dedicated FOHS website is not live yet. Further course and website details will be shared here when available.</p>
+                          <button type="button" onClick={() => setCourseSlug("")} className="mt-4 rounded-full bg-[#0067b1] px-5 py-2.5 text-sm font-black text-white hover:bg-[#123e95]">Choose another course</button>
+                        </div>
+                      ) : <>
                       <ReCaptchaField
                         error={errors.captchaToken}
                         onChange={(token) => {
@@ -358,6 +367,7 @@ export function InterestModal() {
                           "Submit Request for FREE Trial Access"
                         )}
                       </button>
+                      </>}
                     </form>
                   </motion.div>
                 ) : (
