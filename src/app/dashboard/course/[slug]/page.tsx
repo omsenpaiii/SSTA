@@ -32,7 +32,6 @@ function TabLink({ href, label, active }: { href: string; label: string; active:
   );
 }
 
-function getCppUnlockAmountCents() { return 15000; }
 
 export default async function CourseWorkspacePage({
   params,
@@ -65,7 +64,6 @@ export default async function CourseWorkspacePage({
     ? Math.round((cppCompleted / cppAssignments.length) * 100)
     : course.progressPercent;
   const cppIncomplete = cppAssignments.filter((assignment) => assignment.status !== "satisfactory");
-  const cppUnlockAmountCents = getCppUnlockAmountCents();
 
   if (isCpp20218Slug(course.slug) && tab !== "info") {
     return (
@@ -138,7 +136,6 @@ export default async function CourseWorkspacePage({
         <Cpp20218AssignmentsView
           assignments={cppAssignments}
           mode={tab}
-          unlockAmountCents={cppUnlockAmountCents}
         />
       </div>
     );
@@ -237,7 +234,6 @@ export default async function CourseWorkspacePage({
                 <Cpp20218AssignmentsView
                   assignments={cppAssignments}
                   mode="activities"
-                  unlockAmountCents={cppUnlockAmountCents}
                 />
               ) : (
               <div className="mt-6 space-y-6">
@@ -333,7 +329,6 @@ export default async function CourseWorkspacePage({
                 <Cpp20218AssignmentsView
                   assignments={cppAssignments}
                   mode="resources"
-                  unlockAmountCents={cppUnlockAmountCents}
                 />
               ) : (
               <div className="mt-6 grid gap-4">

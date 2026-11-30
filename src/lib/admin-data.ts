@@ -5,7 +5,6 @@ import {
   CPP20218_COURSE_SLUG,
   getAdminCppAssignmentSnapshot,
   reviewAssignmentSubmission,
-  setStudentAssignmentAccess,
   type AdminCppStudent,
   type CppAssignmentResource,
 } from "@/lib/cpp20218";
@@ -973,19 +972,8 @@ export async function reviewAdminAssignment(input: unknown, reviewedBy: string) 
   });
 }
 
-export async function updateAdminAssignmentAccess(input: unknown, adminEmail: string) {
-  const parsed = z.object({
-    userKey: z.string().trim().min(1),
-    assignmentKey: z.string().trim().min(1),
-    unlocked: z.coerce.boolean(),
-  }).parse(input);
-
-  await setStudentAssignmentAccess({
-    userKey: parsed.userKey,
-    assignmentKey: parsed.assignmentKey,
-    unlocked: parsed.unlocked,
-    adminEmail,
-  });
+export async function updateAdminAssignmentAccess() {
+  throw new Error("All active security-course students can access every active cluster. Manage access through the student's enrolment.");
 }
 
 export async function archiveAdminCourse(slug: string, adminEmail: string) {

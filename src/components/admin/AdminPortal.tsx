@@ -565,14 +565,6 @@ export function AdminPortal({ admin, snapshot: initialSnapshot }: AdminPortalPro
     );
   }
 
-  async function toggleAssignmentAccess(userKey: string, assignmentKey: string, unlocked: boolean) {
-    await runAction(
-      "update-assignment-access",
-      { userKey, assignmentKey, unlocked },
-      unlocked ? "Assignment unlocked." : "Assignment locked.",
-    );
-  }
-
   async function handleAdminAssignmentUpload(formData: FormData) {
     setNotice(null);
     try {
@@ -1265,7 +1257,7 @@ export function AdminPortal({ admin, snapshot: initialSnapshot }: AdminPortalPro
                           <span className="rounded-full bg-[#eef4fb] px-4 py-2 text-sm font-black text-[#1f7ac1]">{student.assignments.filter((assignment) => assignment.unlocked).length}/{student.assignments.length} unlocked</span>
                           <button type="button" className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-[#1f7ac1]" onClick={async () => {
                             const restoring = student.enrollmentStatus === "archived";
-                            if (!window.confirm(restoring ? `Restore CPP20218 access for ${name}? Previous cluster permissions will apply.` : `Remove ${name} from assessments and suspend CPP20218 course access? Their files and other courses are retained. Restore them from Removed students.`)) return;
+                            if (!window.confirm(restoring ? `Restore CPP20218 access for ${name}? All active clusters will be available.` : `Remove ${name} from assessments and suspend CPP20218 course access? Their files and other courses are retained. Restore them from Removed students.`)) return;
                             await runAction("set-assessment-enrollment", { userKey: student.userKey, active: restoring }, restoring ? "Student restored to assessments." : "Student removed from assessments; files retained.");
                           }}>{student.enrollmentStatus === "archived" ? "Restore student" : "Remove from assessments"}</button>
                         </div>
@@ -1293,14 +1285,7 @@ export function AdminPortal({ admin, snapshot: initialSnapshot }: AdminPortalPro
                               }`}>
                                 {formatAssignmentStatus(assignment.status)}
                               </span>
-                              <button
-                                type="button"
-                                disabled={student.enrollmentStatus === "archived"}
-                                onClick={() => toggleAssignmentAccess(student.userKey, assignment.assignmentKey, !assignment.unlocked)}
-                                className="block h-10 rounded-xl border border-slate-200 px-4 text-sm font-black text-[#1f7ac1]"
-                              >
-                                {assignment.unlocked ? "Lock cluster" : "Unlock cluster"}
-                              </button>
+                              <p className="text-sm font-semibold text-slate-500">{assignment.unlocked ? "Included in active enrolment" : "Active enrolment required"}</p>
                             </div>
 
                             <div>

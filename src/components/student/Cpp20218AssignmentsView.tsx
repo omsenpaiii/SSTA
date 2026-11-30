@@ -22,14 +22,12 @@ import {
   type CppAssignmentResource,
   type StudentCppAssignment,
 } from "@/lib/cpp20218";
-import { AssignmentUnlockPaymentButton } from "@/components/student/AssignmentUnlockPaymentButton";
 import { AssignmentUploadForm } from "@/components/student/AssignmentUploadForm";
 import { getVideoEmbedUrl } from "@/lib/video-embeds";
 
 type Cpp20218AssignmentsViewProps = {
   assignments: StudentCppAssignment[];
   mode: "activities" | "resources";
-  unlockAmountCents?: number | null;
 };
 
 type SectionKey = "introduction" | "learning" | "assessment";
@@ -182,34 +180,14 @@ function DownloadButtons({ resource }: { resource: CppAssignmentResource }) {
   );
 }
 
-function LockedPanel({
-  assignment,
-  unlockAmountCents,
-}: {
-  assignment: StudentCppAssignment;
-  unlockAmountCents?: number | null;
-}) {
-  const paymentsEnabled = Boolean(assignment.assignmentKey === "assignment-1" && unlockAmountCents && unlockAmountCents > 0);
-
+function LockedPanel({ assignment }: { assignment: StudentCppAssignment }) {
   return (
     <div className="rounded-xl border border-dashed border-[#cbd8e6] bg-[#fbfdff] p-5">
       <div className="flex items-start gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-          <Lock size={18} />
-        </span>
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500"><Lock size={18} /></span>
         <div>
-          <h4 className="text-base font-black text-[#081221]">
-            {paymentsEnabled ? "Start Cluster 1 — AUD $150" : "SSTA manages this cluster"}
-          </h4>
-          <p className="mt-2 text-sm font-semibold leading-6 text-[#5d7389]">
-            {assignment.lockReason ??
-              "Start Cluster 1 from your student portal. Contact SSTA for access to later clusters."}
-          </p>
-          {paymentsEnabled && <AssignmentUnlockPaymentButton
-            assignmentKey={assignment.assignmentKey}
-            enabled={paymentsEnabled}
-            amountCents={unlockAmountCents}
-          />}
+          <h4 className="text-base font-black text-[#081221]">Cluster unavailable</h4>
+          <p className="mt-2 text-sm font-semibold leading-6 text-[#5d7389]">{assignment.lockReason ?? "Contact SSTA for course access."}</p>
         </div>
       </div>
     </div>
@@ -343,7 +321,6 @@ function ClusterSection({
 export function Cpp20218AssignmentsView({
   assignments,
   mode,
-  unlockAmountCents,
 }: Cpp20218AssignmentsViewProps) {
   const initialAssignment = useMemo(
     () => assignments.find((assignment) => assignment.unlocked) ?? assignments[0],
@@ -474,7 +451,7 @@ export function Cpp20218AssignmentsView({
 
           <div className="space-y-4 px-5 py-5 sm:px-7">
             {!selected.unlocked ? (
-              <LockedPanel assignment={selected} unlockAmountCents={unlockAmountCents} />
+              <LockedPanel assignment={selected} />
             ) : (
               <>
                 <div className="rounded-2xl border border-[#dbe7f2] bg-[#f8fbff] p-3">

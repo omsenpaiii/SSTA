@@ -98,19 +98,20 @@ function loadStudentRoute(state) {
   '@/lib/auth':{getCurrentUser:async()=>state.user?{id:'student-a'}:null},
   '@/lib/supabase':{getSupabaseAdmin:()=>db},
   '@/lib/cpp20218':{CPP20218_COURSE_SLUG:'security'},
+  '@/lib/cpp20218-access':{hasActiveCpp20218Enrollment:async()=>state.course_enrollments,isActiveCpp20218Assignment:async()=>state.course_assignments},
   '@/lib/assignment-upload-server':{processAssignmentUpload:async()=>{state.calls++;return{success:true};}},
  })[name]});
  return module.exports.POST;
 }
-test('student endpoint rechecks sign-in, lock and active enrolment before prepare or completion',async()=>{
- const state={user:false,student_assignment_access:true,course_enrollments:true,calls:0};
+test('student endpoint rechecks sign-in, active assignment and active enrolment before prepare or completion',async()=>{
+ const state={user:false,course_assignments:true,course_enrollments:true,calls:0};
  const POST=loadStudentRoute(state);
  const request=()=>jsonRequest({stage:'complete',receipt:'receipt'});
  const params={params:Promise.resolve({assignmentKey:'assignment-2'})};
  assert.equal((await POST(request(),params)).status,401);
- state.user=true;state.student_assignment_access=false;
+ state.user=true;state.course_assignments=false;
  assert.equal((await POST(request(),params)).status,403);
- state.student_assignment_access=true;state.course_enrollments=false;
+ state.course_assignments=true;state.course_enrollments=false;
  assert.equal((await POST(request(),params)).status,403);
  assert.equal(state.calls,0);
  state.course_enrollments=true;

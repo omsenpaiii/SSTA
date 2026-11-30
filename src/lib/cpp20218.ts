@@ -2,7 +2,8 @@ import { unstable_noStore as noStore } from "next/cache";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import type { VideoProvider } from "@/lib/video-embeds";
 
-export const CPP20218_COURSE_SLUG = "certificate-ii-security-operations";
+import { CPP20218_COURSE_SLUG, hasActiveCpp20218Enrollment, isActiveCpp20218Assignment } from "@/lib/cpp20218-access";
+export { CPP20218_COURSE_SLUG } from "@/lib/cpp20218-access";
 
 export type AssignmentStatus =
   | "locked"
@@ -69,13 +70,6 @@ type AssignmentRow = {
   position: number;
 };
 
-type AccessRow = {
-  assignment_key: string;
-  unlocked: boolean;
-  source: string | null;
-  reason: string | null;
-};
-
 export type StudentCppAssignment = {
   courseSlug: string;
   assignmentKey: string;
@@ -129,18 +123,14 @@ export async function getStudentCppAssignments(userKey: string): Promise<Student
     return [];
   }
 
-  const [assignmentResult, accessResult, resourceResult, submissionResult] = await Promise.all([
+  const [assignmentResult, enrolled, resourceResult, submissionResult] = await Promise.all([
     supabase
       .from("course_assignments")
       .select("assignment_key,title,subtitle,overview,position")
       .eq("course_slug", CPP20218_COURSE_SLUG)
       .eq("is_active", true)
       .order("position", { ascending: true }),
-    supabase
-      .from("student_assignment_access")
-      .select("assignment_key,unlocked,source,reason")
-      .eq("course_slug", CPP20218_COURSE_SLUG)
-      .eq("user_key", userKey),
+    hasActiveCpp20218Enrollment(supabase, userKey),
     supabase
       .from("course_assignment_resources")
       .select("*")
@@ -155,9 +145,6 @@ export async function getStudentCppAssignments(userKey: string): Promise<Student
   ]);
 
   const assignments = (assignmentResult.data ?? []) as AssignmentRow[];
-  const access = new Map(
-    ((accessResult.data ?? []) as AccessRow[]).map((row) => [row.assignment_key, row]),
-  );
   const resources = ((resourceResult.data ?? []) as CppAssignmentResource[]).reduce(
     (map, row) => {
       const list = map.get(row.assignment_key) ?? [];
@@ -175,8 +162,7 @@ export async function getStudentCppAssignments(userKey: string): Promise<Student
   );
 
   return assignments.map((assignment) => {
-    const accessRow = access.get(assignment.assignment_key);
-    const unlocked = Boolean(accessRow?.unlocked);
+    const unlocked = enrolled;
     const submission = submissions.get(assignment.assignment_key) ?? null;
 
     return {
@@ -187,8 +173,8 @@ export async function getStudentCppAssignments(userKey: string): Promise<Student
       overview: assignment.overview,
       position: assignment.position,
       unlocked,
-      source: accessRow?.source ?? null,
-      lockReason: accessRow?.reason ?? null,
+      source: enrolled ? "active_enrollment" : null,
+      lockReason: enrolled ? "Available to actively enrolled students." : "An active security-course enrolment is required.",
       status: statusFor(unlocked, submission),
       resources: unlocked ? resources.get(assignment.assignment_key) ?? [] : [],
       submission,
@@ -293,19 +279,12 @@ export async function getAssignmentResourceForStudent(input: {
     return null;
   }
 
-  const { data: access } = await supabase
-    .from("student_assignment_access")
-    .select("id")
-    .eq("user_key", input.userKey)
-    .eq("course_slug", row.course_slug)
-    .eq("assignment_key", row.assignment_key)
-    .eq("unlocked", true)
-    .maybeSingle();
-
-  if (!access) return null;
-  const { data: enrollment } = await supabase.from("course_enrollments").select("id")
-    .eq("user_key", input.userKey).eq("course_slug", row.course_slug).eq("status", "active").maybeSingle();
-  if (!enrollment) return null;
+  if (row.course_slug !== CPP20218_COURSE_SLUG) return null;
+  const [enrolled, activeAssignment] = await Promise.all([
+    hasActiveCpp20218Enrollment(supabase, input.userKey),
+    isActiveCpp20218Assignment(supabase, row.assignment_key),
+  ]);
+  if (!enrolled || !activeAssignment) return null;
 
   const pdfOnly = row.course_slug === CPP20218_COURSE_SLUG && input.mode === "download";
   if (pdfOnly && input.format === "docx") return null;

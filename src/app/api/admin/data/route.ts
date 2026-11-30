@@ -97,7 +97,7 @@ export async function POST(request: Request) {
     } else if (action === "set-assessment-enrollment") {
       await setAdminAssessmentEnrollment(payload);
     } else if (action === "update-assignment-access") {
-      await updateAdminAssignmentAccess(payload, admin.email);
+      await updateAdminAssignmentAccess();
     } else if (action === "review-enrollment-application") {
       await reviewEnrollmentApplication(payload, admin.email);
     } else if (action === "email-enrollment-balance") {

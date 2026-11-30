@@ -1,122 +1,22 @@
-import { linkSecurityEnrollment, SECURITY_CLUSTER_ONE_AMOUNT } from "@/lib/security-enrollment";
-import { getSupabaseAdmin } from "@/lib/supabase";
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { CPP20218_COURSE_SLUG, getStudentCppAssignments } from "@/lib/cpp20218";
-import { createPaymentIntent } from "@/lib/payments";
-import { createStripeCheckoutSession, getStripeUserMessage, isStripeConfigured } from "@/lib/stripe";
-import { isSupabaseAuthConfigured } from "@/lib/supabase";
-
-const checkoutSchema = z.object({
-  assignmentKey: z.string().min(1).optional(),
-});
+import { hasActiveCpp20218Enrollment } from "@/lib/cpp20218-access";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 
-export async function POST(request: Request) {
+// Existing checkout links must not start a new payment for clusters included in active enrolment.
+export async function POST() {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Please sign in to access your course." }, { status: 401 });
+  const db = getSupabaseAdmin();
+  if (!db) return NextResponse.json({ error: "Student access is not available." }, { status: 503 });
   try {
-    if (!isSupabaseAuthConfigured()) {
-      return NextResponse.json(
-        { error: "Supabase Auth is not configured yet." },
-        { status: 503 },
-      );
+    if (!await hasActiveCpp20218Enrollment(db, user.id)) {
+      return NextResponse.json({ error: "Please contact SSTA about your course access." }, { status: 403 });
     }
-
-    if (!isStripeConfigured()) {
-      return NextResponse.json(
-        { error: "Stripe payments are not configured yet." },
-        { status: 503 },
-      );
-    }
-
-    const amountCents = SECURITY_CLUSTER_ONE_AMOUNT;
-
-    const user = await getCurrentUser();
-
-    if (!user) {
-      return NextResponse.json(
-        {
-          error: "Please sign in before continuing to payment.",
-          signInUrl: "/sign-in?redirect_url=/dashboard/course/certificate-ii-security-operations",
-        },
-        { status: 401 },
-      );
-    }
-
-    let payload: unknown;
-
-    try {
-      payload = await request.json();
-    } catch {
-      payload = {};
-    }
-
-    const body = checkoutSchema.safeParse(payload);
-
-    if (!body.success) {
-      return NextResponse.json({ error: "Invalid payment request." }, { status: 400 });
-    }
-
-    await linkSecurityEnrollment(user);
-    const db = getSupabaseAdmin();
-    const leadResult = await db!.from("enrollment_leads").select("id")
-      .eq("security_user_key", user.id).eq("course_slug", CPP20218_COURSE_SLUG)
-      .order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (leadResult.error) throw leadResult.error;
-    const enrollmentId = leadResult.data?.id ?? null;
-    const enrollmentResult = await db!.from("course_enrollments").select("status").eq("user_key", user.id).eq("course_slug", CPP20218_COURSE_SLUG).maybeSingle();
-    if (enrollmentResult.error) throw enrollmentResult.error;
-    if (enrollmentResult.data?.status !== "active") return NextResponse.json({ error: "Please contact SSTA about your course access." }, { status: 403 });
-    if (body.data.assignmentKey && body.data.assignmentKey !== "assignment-1") return NextResponse.json({ error: "SSTA manages access to later clusters. Contact your trainer." }, { status: 403 });
-
-    const assignments = await getStudentCppAssignments(user.id);
-    const lockedAssignments = assignments.filter((assignment) => assignment.assignmentKey === "assignment-1" && !assignment.unlocked);
-
-    if (lockedAssignments.length === 0) {
-      return NextResponse.json(
-        { error: "Cluster 1 is already unlocked or unavailable." },
-        { status: 409 },
-      );
-    }
-
-    const metadata = {
-      userKey: user.id,
-      courseSlug: CPP20218_COURSE_SLUG,
-      assignmentKey: "assignment-1",
-      purpose: "assignment_unlock",
-      enrollmentId: enrollmentId ?? "",
-    };
-    const session = await createStripeCheckoutSession({
-      amountCents,
-      name: "CPP20218 Cluster 1",
-      description: "Start Cluster 1 of Certificate II in Security Operations. Later clusters are managed by SSTA.",
-      customerEmail: user.email,
-      successPath: `/success?course=${CPP20218_COURSE_SLUG}`,
-      cancelPath: `/dashboard/course/${CPP20218_COURSE_SLUG}?tab=activities`,
-      metadata,
-    });
-
-    await createPaymentIntent({
-      provider: "stripe",
-      purpose: "assignment_unlock",
-      enrollmentId,
-      userKey: user.id,
-      email: user.email,
-      courseSlug: CPP20218_COURSE_SLUG,
-      assignmentKey: "assignment-1",
-      amountCents,
-      currency: "AUD",
-      providerPayerId: typeof session.customer === "string" ? session.customer : null,
-      providerPaymentLinkId: session.id,
-      checkoutUrl: session.url,
-      metadata,
-    });
-
-    return NextResponse.json({ url: session.url });
-  } catch (error) {
-    const message = getStripeUserMessage(error);
-    console.error("Assignment checkout failed", error);
-    return NextResponse.json({ error: message }, { status: 502 });
+    return NextResponse.json({ error: "All security course clusters are included in your active enrolment.", courseUrl: "/dashboard/course/certificate-ii-security-operations?tab=activities" }, { status: 409 });
+  } catch {
+    return NextResponse.json({ error: "Unable to verify your enrolment." }, { status: 503 });
   }
 }

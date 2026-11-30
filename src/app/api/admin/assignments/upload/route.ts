@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { getAdminSnapshot } from "@/lib/admin-data";
-import { CPP20218_COURSE_SLUG } from "@/lib/cpp20218";
+import { hasActiveCpp20218Enrollment, isActiveCpp20218Assignment } from "@/lib/cpp20218-access";
 import { processAssignmentUpload } from "@/lib/assignment-upload-server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -21,33 +21,12 @@ export async function POST(request: Request) {
     const assignmentKey = String(body.assignmentKey ?? "").trim();
     if (!userKey || !assignmentKey) return NextResponse.json({ error: "Missing student or cluster details." }, { status: 400 });
 
-    const { data: enrollment } = await supabase
-      .from("course_enrollments")
-      .select("id")
-      .eq("user_key", userKey)
-      .eq("course_slug", CPP20218_COURSE_SLUG)
-      .eq("status", "active")
-      .maybeSingle();
-
-    if (!enrollment) {
-      return NextResponse.json({ error: "Student is not actively enrolled in CPP20218." }, { status: 403 });
-    }
-
-    const { data: access } = await supabase
-      .from("student_assignment_access")
-      .select("id")
-      .eq("user_key", userKey)
-      .eq("course_slug", CPP20218_COURSE_SLUG)
-      .eq("assignment_key", assignmentKey)
-      .eq("unlocked", true)
-      .maybeSingle();
-
-    if (!access) {
-      return NextResponse.json(
-        { error: "Unlock this cluster before uploading on behalf of the learner." },
-        { status: 403 },
-      );
-    }
+    const [enrolled, activeAssignment] = await Promise.all([
+      hasActiveCpp20218Enrollment(supabase, userKey),
+      isActiveCpp20218Assignment(supabase, assignmentKey),
+    ]);
+    if (!enrolled) return NextResponse.json({ error: "Student is not actively enrolled in CPP20218." }, { status: 403 });
+    if (!activeAssignment) return NextResponse.json({ error: "This cluster is not available." }, { status: 403 });
 
     const result = await processAssignmentUpload(request, supabase, userKey, assignmentKey, admin.email);
     return NextResponse.json("success" in result ? { ...result, snapshot: await getAdminSnapshot(admin.email) } : result);
