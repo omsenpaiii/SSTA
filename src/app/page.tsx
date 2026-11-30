@@ -7,17 +7,17 @@ import { motion } from "framer-motion";
 import {
   ArrowRight,
   BookOpenCheck,
-  Lock,
   Play,
   Sparkles,
 } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { CheckoutButton } from "@/components/CheckoutButton";
+import { WelcomeVideo } from "@/components/WelcomeVideo";
 import { InterestModal } from "@/components/InterestModal";
 import { benefits, faqs, josephProfile, testimonials } from "@/lib/site-content";
-import { courses, isAccreditedCourse, isCourseAvailableForEnrollment, type Course, type CourseLesson } from "@/lib/courses";
-import { getVideoEmbedUrl } from "@/lib/video-embeds";
+import { courses, isAccreditedCourse, type Course } from "@/lib/courses";
+
+const WELCOME_TRANSCRIPT = "Welcome to SSTA, where we believe knowledge is power. Whether you’re starting a career in security, building your skills, or exploring first aid and workplace safety, we’re pleased to be part of your learning journey. Our practical, engaging training helps you build skills and confidence for the workplace, with guidance from experienced trainers. Explore accredited courses and non-accredited programs designed for different goals and learning needs. Depending on your course, you may learn face to face, online, through Recognition of Prior Learning, or in a blended format. Explore our courses, review the entry requirements, and contact our team with any questions. We’ll help you understand your options and plan your next steps. Welcome to SSTA — where your learning journey begins.";
 
 const reveal = {
   hidden: { opacity: 0, y: 34 },
@@ -26,18 +26,6 @@ const reveal = {
 
 export default function Home() {
   const [activeCourses, setActiveCourses] = useState<Course[]>(courses);
-  const featuredCourse =
-    activeCourses.find((course) => course.slug === "certificate-ii-security-operations") ??
-    activeCourses.find((course) => isCourseAvailableForEnrollment(course)) ??
-    activeCourses[0];
-  const lessons: CourseLesson[] = featuredCourse.lessons;
-  const firstPreview = lessons.find((lesson) => lesson.isPreview) ?? lessons[0];
-  const [activeLessonId, setActiveLessonId] = useState(firstPreview?.id ?? "");
-  const activeLesson = lessons.find((lesson) => lesson.id === activeLessonId) ?? firstPreview;
-  const activeVideoUrl = activeLesson
-    ? getVideoEmbedUrl(activeLesson.videoUrl, activeLesson.videoProvider)
-    : "";
-
   useEffect(() => {
     fetch("/api/courses")
       .then((response) => response.json())
@@ -190,86 +178,15 @@ export default function Home() {
       </section>
 
       <section id="video" className="relative overflow-hidden bg-[#eef8ff] px-5 py-24 sm:px-8">
-        <div className="relative mx-auto grid max-w-7xl gap-8 lg:grid-cols-[1.05fr_0.95fr]">
-          <motion.div
-            initial={{ opacity: 0, x: -34 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, margin: "-80px" }}
-            transition={{ duration: 0.7 }}
-          >
-            <p className="mb-3 text-sm font-black uppercase tracking-[0.28em] text-[#0067b1]">
-              Top Course
-            </p>
-            <h2 className="text-4xl font-black tracking-normal sm:text-5xl">
-              Learn without limits with {featuredCourse.title}.
-            </h2>
-            <p className="mt-5 text-lg font-bold leading-8 text-[#53647c]">
-              Start with one unlocked lesson inside the website. The remaining modules are clearly
-              marked and ready to unlock through login and payment.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <CheckoutButton courseSlug={featuredCourse.slug} />
-              <Link
-                href={`/course/${featuredCourse.slug}`}
-                className="inline-flex h-12 items-center justify-center rounded-full border border-[#18aee5]/35 bg-white px-5 text-sm font-black text-[#0067b1]"
-              >
-                Course Details
-              </Link>
-            </div>
-            <div className="mt-8 grid gap-3 sm:grid-cols-2">
-              <p className="rounded-2xl bg-white p-5 text-sm font-black text-[#020d24] shadow-sm">
-                1000+ learner-ready course interactions
-              </p>
-              <p className="rounded-2xl bg-white p-5 text-sm font-black text-[#020d24] shadow-sm">
-                {activeCourses.length}+ detailed SSTA courses loaded
-              </p>
-            </div>
+        <div className="relative mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-[0.9fr_1.1fr]">
+          <motion.div initial={{ opacity: 0, x: -34 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.7 }}>
+            <p className="mb-3 text-sm font-black uppercase tracking-[0.28em] text-[#0067b1]">Welcome to SSTA</p>
+            <h2 className="text-4xl font-black tracking-normal sm:text-5xl">Your learning journey starts here.</h2>
+            <p className="mt-5 text-lg font-bold leading-8 text-[#53647c]">Meet Joseph and discover how SSTA helps you build practical skills and confidence for your next step.</p>
+            <Link href="/courses" className="mt-8 inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#0067b1] px-6 text-sm font-black text-white hover:bg-[#123e95]">Explore courses <ArrowRight size={18} /></Link>
           </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, x: 34 }}
-            whileInView={{ opacity: 1, x: 0 }}
-            viewport={{ once: true, margin: "-80px" }}
-            transition={{ duration: 0.7, delay: 0.12 }}
-            className="rounded-[1.5rem] border border-white bg-white/86 p-5 shadow-[0_24px_70px_rgba(0,74,143,0.12)]"
-          >
-            <div className="overflow-hidden rounded-[1.25rem] border-[8px] border-[#020d24] bg-[#020d24]">
-              <iframe
-                className="aspect-video w-full"
-                src={activeVideoUrl}
-                title="SSTA preview lesson"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-              />
-            </div>
-            <div className="mt-5 grid gap-3">
-              {lessons.map((lesson, index) => (
-                <button
-                  key={lesson.id}
-                  type="button"
-                  disabled={!lesson.isPreview}
-                  onClick={() => {
-                    setActiveLessonId(lesson.id);
-                  }}
-                  className={`flex items-center justify-between gap-4 rounded-2xl border p-4 text-left transition ${
-                    activeLesson?.id === lesson.id ? "border-[#0067b1] bg-[#eef8ff]" : "border-[#18aee5]/12 bg-white"
-                  } ${lesson.isPreview ? "cursor-pointer hover:border-[#0067b1]" : "cursor-not-allowed opacity-75"}`}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className={`flex size-10 shrink-0 items-center justify-center rounded-full ${lesson.isPreview ? "bg-[#0067b1] text-white" : "bg-slate-100 text-slate-500"}`}>
-                      {lesson.isPreview ? <Play size={16} fill="currentColor" /> : <Lock size={16} />}
-                    </span>
-                    <span>
-                      <span className="block font-black text-[#020d24]">{index + 1}. {lesson.title}</span>
-                      <span className="text-sm font-bold text-[#53647c]">{lesson.duration}</span>
-                    </span>
-                  </span>
-                  <span className={`rounded-full px-3 py-1 text-xs font-black ${lesson.isPreview ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
-                    {lesson.isPreview ? "Free" : "Locked"}
-                  </span>
-                </button>
-              ))}
-            </div>
+          <motion.div initial={{ opacity: 0, x: 34 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, margin: "-80px" }} transition={{ duration: 0.7, delay: 0.12 }} className="rounded-[1.5rem] border border-white bg-white/86 p-5 shadow-[0_24px_70px_rgba(0,74,143,0.12)]">
+            <WelcomeVideo src="/videos/ssta-welcome.mp4" transcript={WELCOME_TRANSCRIPT} />
           </motion.div>
         </div>
       </section>
